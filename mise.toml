@@ -4,19 +4,21 @@ ninja = "latest"
 node = "26"
 # Not managing rust with mise, because then rust-analyzer fails to find sysroot. 
 
-[tasks.install]
-run = "npm --prefix website/frontend install"
+[tasks.build-frontend]
+run = [
+    "npm --prefix website/frontend install",
+    "npm --prefix website/frontend run build",
+]
+
+[tasks.build-backend]
+run = "cargo build --release -p halite-backend"
 
 [tasks.backend]
 run = "cargo run -p halite-backend -- --airesources airesources --frontend website/frontend/dist"
 
 [tasks.frontend]
-depends = ["install"]
+depends = ["build-frontend"]
 run = "npm --prefix website/frontend run dev"
 
 [tasks.build]
-depends = ["install"]
-run = """
-cargo build --release -p halite-backend
-npm --prefix website/frontend run build
-"""
+depends = ["build-frontend", "build-backend"]
