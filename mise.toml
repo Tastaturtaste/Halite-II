@@ -8,7 +8,7 @@ node = "26"
 run = "npm --prefix website/frontend install"
 
 [tasks.backend]
-run = "cargo run -p halite-backend"
+run = "cargo run -p halite-backend -- --airesources airesources --frontend website/frontend/dist"
 
 [tasks.frontend]
 depends = ["install"]

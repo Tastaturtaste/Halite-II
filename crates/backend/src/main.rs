@@ -5,8 +5,9 @@ mod mapping;
 mod routes;
 mod session;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use clap::{Arg, Command, value_parser};
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
 use tracing::Level;
@@ -15,22 +16,15 @@ use routes::AppState;
 
 #[tokio::main]
 async fn main() {
-    tracing_subscriber::fmt().with_max_level(Level::INFO).init();
+    let ResourcePaths {
+        airesources,
+        frontend_dist,
+    } = parse_args();
 
-    let airesources = resolve_directory(
-        &["airesources", "../airesources", "../../airesources"],
-        "airesources",
-    );
-    // Covers starting from the repo root (`mise run backend`), website/, and
-    // the backend crate directory.
-    let frontend_dist = resolve_directory(
-        &[
-            "website/frontend/dist",
-            "frontend/dist",
-            "../../website/frontend/dist",
-        ],
-        "frontend dist",
-    );
+    check_directory(&airesources, "airesources");
+    check_directory(&frontend_dist, "frontend dist");
+
+    tracing_subscriber::fmt().with_max_level(Level::INFO).init();
 
     tracing::info!(path = %airesources.display(), "using airesources directory");
     tracing::info!(path = %frontend_dist.display(), "using frontend dist directory");
@@ -57,19 +51,53 @@ async fn main() {
     axum::serve(listener, app).await.expect("server failed");
 }
 
-/// Probes candidates in order and returns the first existing directory.
-/// Falls back to the first candidate so the app can still start.
-fn resolve_directory(candidates: &[&str], description: &str) -> PathBuf {
-    for candidate in candidates {
-        let path = PathBuf::from(candidate);
-        if path.is_dir() {
-            return path;
-        }
-    }
+/// Paths of the resources the backend serves.
+#[derive(Debug)]
+struct ResourcePaths {
+    airesources: PathBuf,
+    frontend_dist: PathBuf,
+}
 
-    tracing::warn!(
-        candidates = ?candidates,
-        "no {description} directory found; using first candidate"
-    );
-    PathBuf::from(candidates[0])
+/// Parses the required `--airesources` and `--frontend-dist` options.
+fn parse_args() -> ResourcePaths {
+    let mut matches = Command::new("halite-backend")
+        .version(env!("CARGO_PKG_VERSION"))
+        .about("HTTP backend serving the Halite II competition website")
+        .arg(
+            Arg::new("airesources")
+                .long("airesources")
+                .value_name("DIR")
+                .help("Directory containing the AI resources and starter kits")
+                .required(true)
+                .value_parser(value_parser!(PathBuf)),
+        )
+        .arg(
+            Arg::new("frontend")
+                .long("frontend")
+                .value_name("DIR")
+                .help("Directory containing the built frontend")
+                .required(true)
+                .value_parser(value_parser!(PathBuf)),
+        )
+        .get_matches();
+
+    ResourcePaths {
+        airesources: matches
+            .remove_one::<PathBuf>("airesources")
+            .expect("clap enforces required argument `airesources`"),
+        frontend_dist: matches
+            .remove_one::<PathBuf>("frontend")
+            .expect("clap enforces required argument `frontend`"),
+    }
+}
+
+/// Fails with a clear message when a required resource directory is missing.
+fn check_directory(path: &Path, description: &str) {
+    if !path.is_dir() {
+        eprintln!(
+            "error: {description} directory `{}` does not exist",
+            path.display()
+        );
+        std::process::exit(2);
+    }
 }
