@@ -1,32 +1,12 @@
+use axum::Json;
 use axum::extract::{Multipart, State};
 use axum::http::StatusCode;
-use axum::Json;
 use axum_extra::extract::CookieJar;
-use serde::Serialize;
+use halite_api_types::bots::{BotsResponse, UploadResponse};
+use halite_core::bots;
 
-use super::{error, session_email, ApiError, AppState};
-
-#[derive(Serialize)]
-pub struct UploadResponse {
-    pub ok: bool,
-}
-
-#[derive(Serialize)]
-pub struct Bot {
-    pub id: u64,
-    pub name: String,
-    pub language: String,
-    pub rank: u64,
-    #[serde(rename = "gamesPlayed")]
-    pub games_played: u64,
-    #[serde(rename = "uploadDate")]
-    pub upload_date: String,
-}
-
-#[derive(Serialize)]
-pub struct BotsResponse {
-    pub bots: Vec<Bot>,
-}
+use super::{ApiError, AppState, error, session_email};
+use crate::mapping;
 
 pub async fn upload(
     State(state): State<AppState>,
@@ -38,6 +18,7 @@ pub async fn upload(
 
     tracing::info!(email = %email, "bot upload started");
 
+    // No domain rules for uploads exist yet, so this stays shell-only for now.
     while let Some(field) = multipart.next_field().await.map_err(|err| {
         error(
             StatusCode::BAD_REQUEST,
@@ -79,14 +60,10 @@ pub async fn my_bots(
 
     tracing::info!(email = %email, "listing bots");
 
-    Ok(Json(BotsResponse {
-        bots: vec![Bot {
-            id: 1,
-            name: "Settler".to_string(),
-            language: "Python 3".to_string(),
-            rank: 42,
-            games_played: 1337,
-            upload_date: "2026-11-01".to_string(),
-        }],
-    }))
+    let bots = bots::my_bots(&email)
+        .into_iter()
+        .map(mapping::bot)
+        .collect();
+
+    Ok(Json(BotsResponse { bots }))
 }

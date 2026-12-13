@@ -1,0 +1,25 @@
+[package]
+name = "halite-backend"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "HTTP backend serving the Halite II competition website."
+keywords = ["halite"]
+categories = ["web-programming"]
+
+[dependencies]
+halite-core.workspace = true
+halite-api-types.workspace = true
+
+axum.workspace = true
+axum-extra.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

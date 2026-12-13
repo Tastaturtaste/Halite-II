@@ -1,3 +1,6 @@
+//! API routes: thin handlers that extract requests, delegate to the core, and
+//! map results to DTOs.
+
 pub mod auth;
 pub mod bots;
 pub mod games;
@@ -6,15 +9,17 @@ pub mod starterkits;
 use std::path::PathBuf;
 
 use axum::http::StatusCode;
-use axum::response::IntoResponse;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use axum_extra::extract::CookieJar;
-use serde::Serialize;
+use halite_api_types::error::ErrorBody;
+use halite_core::auth::{AuthError, Email};
 
 use crate::session::{self, SessionStore};
 
-#[derive(Clone)]
+/// Shared state of all handlers.
+#[derive(Debug, Clone)]
 pub struct AppState {
     pub sessions: SessionStore,
     pub airesources: PathBuf,
@@ -38,21 +43,34 @@ pub fn router(state: AppState) -> Router {
     Router::new().nest("/api", api)
 }
 
-#[derive(Serialize)]
-pub struct ErrorBody {
-    pub error: String,
+/// Name of the cookie holding the session token.
+pub const SESSION_COOKIE: &str = "halite_session";
+
+/// An API error, rendered as `{"error": message}` with the given status.
+#[derive(Debug)]
+pub struct ApiError(StatusCode, Json<ErrorBody>);
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        (self.0, self.1).into_response()
+    }
 }
 
-pub type ApiError = (StatusCode, Json<ErrorBody>);
+impl From<AuthError> for ApiError {
+    fn from(err: AuthError) -> Self {
+        error(StatusCode::BAD_REQUEST, err.to_string())
+    }
+}
 
 /// Looks up the email for the session cookie, if there is a valid session.
-pub fn session_email(state: &AppState, jar: &CookieJar) -> Option<String> {
-    jar.get("halite_session")
+#[must_use]
+pub fn session_email(state: &AppState, jar: &CookieJar) -> Option<Email> {
+    jar.get(SESSION_COOKIE)
         .and_then(|cookie| session::get(&state.sessions, cookie.value()))
 }
 
 pub fn error(status: StatusCode, message: impl Into<String>) -> ApiError {
-    (
+    ApiError(
         status,
         Json(ErrorBody {
             error: message.into(),
@@ -60,6 +78,6 @@ pub fn error(status: StatusCode, message: impl Into<String>) -> ApiError {
     )
 }
 
-async fn not_found() -> impl IntoResponse {
+async fn not_found() -> ApiError {
     error(StatusCode::NOT_FOUND, "not found")
 }

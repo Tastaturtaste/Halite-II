@@ -1,3 +1,7 @@
+//! HTTP shell of the Halite II website backend: drives the pure core, serves
+//! the API, and delivers the static frontend build.
+
+mod mapping;
 mod routes;
 mod session;
 
@@ -17,13 +21,13 @@ async fn main() {
         &["airesources", "../airesources", "../../airesources"],
         "airesources",
     );
-    // Covers starting from website/backend, website/, and the repo root
-    // (the latter is how `mise run backend` launches the binary).
+    // Covers starting from the repo root (`mise run backend`), website/, and
+    // the backend crate directory.
     let frontend_dist = resolve_directory(
         &[
-            "../frontend/dist",
-            "frontend/dist",
             "website/frontend/dist",
+            "frontend/dist",
+            "../../website/frontend/dist",
         ],
         "frontend dist",
     );

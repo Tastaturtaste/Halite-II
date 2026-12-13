@@ -1,0 +1,16 @@
+[package]
+name = "halite-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pure domain logic for the Halite II website backend."
+keywords = ["halite"]
+categories = ["web-programming"]
+
+[dependencies]
+foldhash.workspace = true
+
+[lints]
+workspace = true

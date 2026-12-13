@@ -1,6 +1,6 @@
 # Architecture: Website Backend
 
-Status: proposed · Applies to: `website/backend` · Supersedes: none (see `Plan1.md` for the
+Status: current · Applies to: `crates/` · Supersedes: none (see `Plan1.md` for the
 original scope, `roadmap.md` for the product direction).
 
 ## 1. Purpose
